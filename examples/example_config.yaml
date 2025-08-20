@@ -1,0 +1,78 @@
+# Example configuration for Mesh CrewAI Orchestrator
+# Copy this file and modify according to your needs
+
+# API Configuration
+mesh_api_key: "${MESH_API_KEY}"  # Set in environment variable
+
+# LLM Settings (using Mesh SDK LLMs)
+preferred_llm_model: null  # Auto-select best available, or specify like "gpt-4" or "claude-3"
+llm_temperature: 0.1
+llm_max_tokens: 2000
+
+# Orchestrator Settings
+max_concurrent_crews: 3
+default_timeout: 300  # 5 minutes
+enable_monitoring: true
+enable_caching: true
+
+# Output Settings
+output_dir: "outputs"
+log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+save_intermediate_results: true
+
+# Performance Settings
+max_tools_per_agent: 8
+enable_agent_memory: true
+enable_crew_memory: true
+
+# Example Workflow Configurations
+workflows:
+  research:
+    description: "Comprehensive research and analysis workflow"
+    default_agents: ["researcher", "analyst", "writer"]
+    recommended_topics:
+      - "Artificial intelligence in healthcare"
+      - "Renewable energy market trends"
+      - "Remote work productivity tools"
+    
+  market_analysis:
+    description: "Market research and competitive analysis"
+    default_agents: ["market_researcher", "data_analyst", "strategist"]
+    recommended_topics:
+      - "Electric vehicle market analysis"
+      - "SaaS platform market entry"
+      - "Fintech startup landscape"
+    
+  competitive_intel:
+    description: "Competitive intelligence gathering"
+    default_agents: ["intelligence_analyst", "research_specialist", "intelligence_reporter"]
+    recommended_topics:
+      - "Cloud storage provider comparison"
+      - "E-commerce platform competitive analysis"
+      - "AI tool marketplace intelligence"
+    
+  content_creation:
+    description: "Multi-stage content development"
+    default_agents: ["content_researcher", "content_writer", "content_editor", "content_reviewer"]
+    recommended_topics:
+      - "Technical blog post on API security"
+      - "Whitepaper on digital transformation"
+      - "Product documentation and guides"
+    
+  technical_analysis:
+    description: "Deep technical investigation"
+    default_agents: ["technical_researcher", "systems_analyst", "documentation_specialist"]
+    recommended_topics:
+      - "Kubernetes architecture evaluation"
+      - "Database performance optimization"
+      - "API gateway technology assessment"
+
+# Example Environment Variables
+# Copy these to your .env file:
+# MESH_API_KEY=your_mesh_api_key_here
+# PREFERRED_LLM_MODEL=gpt-4
+# MAX_CONCURRENT_CREWS=3
+# OUTPUT_DIR=outputs
+# LOG_LEVEL=INFO
+# ENABLE_CACHING=true
+# ENABLE_METRICS=true
