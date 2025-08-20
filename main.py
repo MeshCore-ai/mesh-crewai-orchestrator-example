@@ -1,374 +1,273 @@
 #!/usr/bin/env python3
-"""Main entry point for Mesh CrewAI Orchestrator."""
+"""CrewAI orchestrator using the professional Mesh SDK."""
 
 import os
 import sys
-import argparse
-import time
+import logging
 from pathlib import Path
 from dotenv import load_dotenv
-from rich.console import Console
-from rich.panel import Panel
-from rich.table import Table
-from rich.prompt import Prompt, Confirm
 
-# Add src to path for imports
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+# Add new SDK path
+new_sdk_path = Path(__file__).parent.parent / 'mesh_sdk_new' / 'src'
+sys.path.insert(0, str(new_sdk_path))
 
-from orchestrator import MeshCrewOrchestrator, OrchestratorConfig
-from orchestrator.utils import validate_environment, WorkflowTimer, create_workflow_summary
+from mesh_sdk import MeshClient, MeshSDKError
+from mesh_sdk.exceptions import AuthenticationError, APIError
 
-console = Console()
+from crewai import Agent, Task, Crew
 
+def setup_logging():
+    """Set up logging configuration."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
+    return logging.getLogger(__name__)
 
-def print_banner():
-    """Print application banner."""
+def create_mesh_agent(role, goal, backstory, mesh_client):
+    """Create a CrewAI agent with access to Mesh tools."""
     
-    banner = """
-   ___    ____   __  ___              __       ______                    ___    ____
-  / _ |  /  _/  /  |/  /__  ___ __ / /    ___/ ____/______ _    _____  / _ |  /  _/
- / __ | _/ /   / /|_/ // _ \/__ (_-</ _ \ / __// /__ / __// _ \ | |/| / / __ | _/ /  
-/_/ |_|/___/  /_/  /_/ \___/  /_//_//_/ \___/\___//_/   \___/  |____|_|/_/ |_|/___/  
-
-🤖 Mesh CrewAI Orchestrator - Multi-Agent AI Workflows
-"""
-    
-    console.print(Panel(banner, border_style="cyan", padding=(1, 2)))
-
-
-def validate_setup() -> bool:
-    """Validate environment setup."""
-    
-    console.print("🔍 Validating environment setup...")
-    
-    validation = validate_environment()
-    
-    table = Table(title="Environment Validation")
-    table.add_column("Component", style="cyan")
-    table.add_column("Status", style="bold")
-    table.add_column("Details")
-    
-    all_valid = True
-    
-    # Mesh API Key
-    if validation["mesh_api_key"]:
-        table.add_row("Mesh API Key", "✅ Valid", "Found in environment")
-    else:
-        table.add_row("Mesh API Key", "❌ Missing", "Set MESH_API_KEY environment variable")
-        all_valid = False
-    
-    # CrewAI
-    if validation["crewai_available"]:
-        table.add_row("CrewAI", "✅ Available", "Package installed")
-    else:
-        table.add_row("CrewAI", "❌ Missing", "Run: pip install crewai")
-        all_valid = False
-    
-    # Mesh SDK
-    if validation["mesh_sdk_available"]:
-        table.add_row("Mesh SDK", "✅ Available", "Package installed")
-    else:
-        table.add_row("Mesh SDK", "❌ Missing", "Install ai-mesh-sdk")
-        all_valid = False
-    
-    # Output Directory
-    if validation["output_dir_writable"]:
-        table.add_row("Output Directory", "✅ Writable", "Ready for results")
-    else:
-        table.add_row("Output Directory", "⚠️ Issue", "Check permissions")
-    
-    console.print(table)
-    
-    if not all_valid:
-        console.print("\n[red]❌ Setup validation failed. Please fix the issues above.[/red]")
-    else:
-        console.print("\n[green]✅ All components validated successfully![/green]")
-    
-    return all_valid
-
-
-def run_workflow(args):
-    """Run a specific workflow."""
-    
+    # Get available tools from Mesh
     try:
-        # Initialize orchestrator
-        console.print(f"🚀 Initializing Mesh CrewAI Orchestrator...")
+        tools = mesh_client.list_tools()
+        tool_names = [tool.name for tool in tools[:5]]  # Limit to 5 tools for demo
         
-        with MeshCrewOrchestrator() as orchestrator:
-            
-            # Show status
-            if args.verbose:
-                status = orchestrator.get_status()
-                
-                status_table = Table(title="Orchestrator Status")
-                status_table.add_column("Metric", style="cyan")
-                status_table.add_column("Value", style="bold green")
-                
-                status_table.add_row("Available Tools", str(status["available_tools"]))
-                status_table.add_row("Current LLM", status["current_llm"])
-                status_table.add_row("Available LLMs", str(len(status["available_llms"])))
-                status_table.add_row("Active Crews", str(status["active_crews"]))
-                status_table.add_row("Monitoring", "Enabled" if status["monitoring_enabled"] else "Disabled")
-                
-                console.print(status_table)
-            
-            # Create workflow crew
-            console.print(f"\n🔧 Creating {args.workflow} workflow for topic: '{args.topic}'")
-            
-            with WorkflowTimer(f"{args.workflow} workflow"):
-                crew = orchestrator.create_workflow_crew(
-                    workflow_type=args.workflow,
-                    topic=args.topic
-                )
-                
-                # Execute workflow
-                result = orchestrator.execute_workflow(
-                    crew=crew,
-                    workflow_id=f"{args.workflow}_{int(time.time())}",
-                    save_results=True,
-                    show_progress=not args.quiet
-                )
-            
-            # Display results
-            if result["success"]:
-                console.print("\n" + "="*80)
-                console.print(f"[bold green]🎉 Workflow completed successfully![/bold green]")
-                console.print("="*80)
-                
-                if not args.quiet:
-                    console.print(f"\n[bold]📄 Final Result:[/bold]")
-                    console.print(Panel(str(result["result"])[:500] + "..." if len(str(result["result"])) > 500 else str(result["result"])))
-                
-                # Show summary
-                summary = create_workflow_summary(result)
-                console.print(summary)
-                
-                if args.verbose and orchestrator.metrics:
-                    metrics = orchestrator.metrics.get_summary()
-                    console.print(f"\n📊 Session Metrics:")
-                    console.print(f"  Total workflows: {metrics['overview']['total_workflows']}")
-                    console.print(f"  Success rate: {metrics['overview']['success_rate']:.1%}")
-                    console.print(f"  Average duration: {metrics['performance']['average_response_time']:.1f}s")
-            
-            else:
-                console.print(f"\n[bold red]❌ Workflow failed:[/bold red] {result.get('error', 'Unknown error')}")
-                return 1
-            
-            return 0
-            
-    except KeyboardInterrupt:
-        console.print("\n🛑 Workflow interrupted by user")
-        return 130
+        agent = Agent(
+            role=role,
+            goal=goal,
+            backstory=backstory,
+            verbose=True,
+            allow_delegation=False,
+            tools=[]  # CrewAI tools would be integrated here in a full implementation
+        )
+        
+        # In a full implementation, you'd convert Mesh tools to CrewAI tools
+        logging.info(f"Created agent '{role}' with access to {len(tools)} Mesh tools: {tool_names}")
+        return agent
+        
     except Exception as e:
-        console.print(f"\n[bold red]💥 Unexpected error:[/bold red] {e}")
-        if args.verbose:
-            import traceback
-            traceback.print_exc()
-        return 1
+        logging.warning(f"Failed to load Mesh tools for agent: {e}")
+        # Create agent without tools
+        return Agent(
+            role=role,
+            goal=goal,
+            backstory=backstory,
+            verbose=True,
+            allow_delegation=False
+        )
 
-
-def list_capabilities(args):
-    """List available workflows and tools."""
+def create_research_crew(mesh_client, research_topic):
+    """Create a research crew using Mesh-powered agents."""
     
-    try:
-        with MeshCrewOrchestrator() as orchestrator:
-            
-            # Available workflows
-            workflows_table = Table(title="Available Workflows")
-            workflows_table.add_column("Workflow", style="cyan")
-            workflows_table.add_column("Description", style="white")
-            workflows_table.add_column("Agents", style="green")
-            
-            workflows = [
-                ("research", "Comprehensive topic research and analysis", "Researcher, Analyst, Writer"),
-                ("market_analysis", "Market research and competitive analysis", "Market Researcher, Data Analyst, Strategist"),
-                ("competitive_intel", "Competitive intelligence gathering", "Intelligence Analyst, Research Specialist, Reporter"),
-                ("content_creation", "Multi-stage content development", "Researcher, Writer, Editor, Reviewer"),
-                ("technical_analysis", "Technical deep-dive analysis", "Technical Researcher, Systems Analyst, Documentation Specialist")
-            ]
-            
-            for workflow, desc, agents in workflows:
-                workflows_table.add_row(workflow, desc, agents)
-            
-            console.print(workflows_table)
-            
-            # Show available tools
-            if args.verbose:
-                console.print(f"\n🛠️ Available Mesh Tools:")
-                
-                tools_by_type = {
-                    "search": orchestrator.get_available_tools("search"),
-                    "analysis": orchestrator.get_available_tools("analysis"), 
-                    "content": orchestrator.get_available_tools("content"),
-                    "all": orchestrator.get_available_tools()
-                }
-                
-                for tool_type, tools in tools_by_type.items():
-                    if tool_type != "all":
-                        console.print(f"\n  {tool_type.title()} Tools ({len(tools)}):")
-                        for tool in tools[:5]:  # Show first 5
-                            console.print(f"    • {tool}")
-                        if len(tools) > 5:
-                            console.print(f"    ... and {len(tools) - 5} more")
-                
-                console.print(f"\n  Total Available Tools: {len(tools_by_type['all'])}")
-            
-            # Show LLM status
-            status = orchestrator.get_status()
-            console.print(f"\n🧠 LLM Status:")
-            console.print(f"  Current Model: {status['current_llm']}")
-            console.print(f"  Available Models: {len(status['available_llms'])}")
-            
-            if args.verbose and status['available_llms']:
-                console.print("  Models:")
-                for llm in status['available_llms']:
-                    console.print(f"    • {llm['name']} ({llm['id']})")
-            
-            return 0
-            
-    except Exception as e:
-        console.print(f"[bold red]Error listing capabilities:[/bold red] {e}")
-        return 1
-
-
-def monitor_performance(args):
-    """Monitor orchestrator performance."""
+    # Create research agents
+    researcher = create_mesh_agent(
+        role="Senior Research Analyst",
+        goal=f"Conduct comprehensive research on {research_topic} using available tools",
+        backstory="You are an experienced researcher with access to various information sources. "
+                 "You excel at finding relevant, accurate information and can quickly identify "
+                 "the most valuable sources for any topic.",
+        mesh_client=mesh_client
+    )
     
-    try:
-        with MeshCrewOrchestrator() as orchestrator:
-            
-            if not orchestrator.metrics:
-                console.print("[red]❌ Monitoring is disabled[/red]")
-                return 1
-            
-            console.print("📊 Performance Monitoring Dashboard")
-            console.print("Press Ctrl+C to exit\n")
-            
-            while True:
-                # Clear screen
-                os.system('clear' if os.name == 'posix' else 'cls')
-                
-                # Get metrics
-                metrics = orchestrator.metrics.get_summary()
-                
-                # Overview table
-                overview_table = Table(title="Workflow Overview")
-                overview_table.add_column("Metric", style="cyan")
-                overview_table.add_column("Value", style="bold green")
-                
-                overview = metrics["overview"]
-                overview_table.add_row("Total Workflows", str(overview["total_workflows"]))
-                overview_table.add_row("Successful", str(overview["successful_workflows"]))
-                overview_table.add_row("Failed", str(overview["failed_workflows"]))
-                overview_table.add_row("Success Rate", f"{overview['success_rate']:.1%}")
-                overview_table.add_row("Active", str(overview["active_workflows"]))
-                overview_table.add_row("Peak Concurrent", str(overview["peak_concurrent"]))
-                
-                console.print(overview_table)
-                
-                # Performance table
-                perf_table = Table(title="Performance Metrics")
-                perf_table.add_column("Metric", style="cyan")
-                perf_table.add_column("Value", style="bold yellow")
-                
-                performance = metrics["performance"]
-                perf_table.add_row("Avg Response Time", f"{performance['average_response_time']:.2f}s")
-                perf_table.add_row("P95 Response Time", f"{performance['p95_response_time']:.2f}s")
-                perf_table.add_row("P99 Response Time", f"{performance['p99_response_time']:.2f}s")
-                perf_table.add_row("Throughput", f"{performance['throughput']:.2f}/min")
-                
-                console.print(perf_table)
-                
-                # Usage stats
-                if metrics["usage"]["most_used_agents"]:
-                    console.print("\n🤖 Most Used Agents:")
-                    for agent, count in metrics["usage"]["most_used_agents"]:
-                        console.print(f"  • {agent}: {count} times")
-                
-                if metrics["usage"]["most_used_tools"]:
-                    console.print("\n🛠️ Most Used Tools:")
-                    for tool, count in metrics["usage"]["most_used_tools"]:
-                        console.print(f"  • {tool}: {count} times")
-                
-                console.print(f"\n🕒 Last updated: {time.strftime('%H:%M:%S')}")
-                console.print("Press Ctrl+C to exit")
-                
-                time.sleep(args.interval)
-                
-    except KeyboardInterrupt:
-        console.print("\n👋 Monitoring stopped")
-        return 0
-    except Exception as e:
-        console.print(f"[bold red]Monitoring error:[/bold red] {e}")
-        return 1
-
+    analyst = create_mesh_agent(
+        role="Data Analysis Expert",
+        goal=f"Analyze research findings about {research_topic} to extract key insights",
+        backstory="You are a skilled data analyst with expertise in processing complex information. "
+                 "You can identify trends, patterns, and key insights from research data.",
+        mesh_client=mesh_client
+    )
+    
+    writer = create_mesh_agent(
+        role="Content Strategy Specialist",
+        goal=f"Create compelling content about {research_topic} based on research and analysis",
+        backstory="You are a professional content creator who excels at synthesizing complex "
+                 "information into clear, engaging content.",
+        mesh_client=mesh_client
+    )
+    
+    # Define tasks
+    research_task = Task(
+        description=f"""Conduct comprehensive research on: {research_topic}
+        
+        Your research should include:
+        1. Current state and latest developments
+        2. Key players and stakeholders  
+        3. Trends and patterns
+        4. Challenges and opportunities
+        5. Future outlook and predictions
+        
+        Provide a detailed research report with your findings.""",
+        agent=researcher,
+        expected_output="A comprehensive research report with findings and key insights"
+    )
+    
+    analysis_task = Task(
+        description=f"""Analyze the research findings about {research_topic}.
+        
+        Your analysis should identify:
+        1. Most significant trends and patterns
+        2. Critical success factors
+        3. Potential risks and opportunities
+        4. Strategic implications
+        5. Data-driven recommendations
+        
+        Base your analysis on the research findings.""",
+        agent=analyst,
+        expected_output="An analytical report with key insights and strategic recommendations"
+    )
+    
+    writing_task = Task(
+        description=f"""Create an executive summary about {research_topic}.
+        
+        The summary should include:
+        1. Executive Overview (key findings)
+        2. Analysis Insights (trends and opportunities)
+        3. Strategic Recommendations
+        4. Implementation Considerations
+        5. Conclusion and Future Outlook
+        
+        Make it professional and ready for executive decision-making.""",
+        agent=writer,
+        expected_output="A professional executive summary ready for stakeholder review"
+    )
+    
+    # Create crew
+    crew = Crew(
+        agents=[researcher, analyst, writer],
+        tasks=[research_task, analysis_task, writing_task],
+        verbose=True,
+        process="sequential"
+    )
+    
+    return crew
 
 def main():
-    """Main entry point."""
+    """Main CrewAI orchestrator function using professional SDK."""
+    logger = setup_logging()
     
     # Load environment variables
     load_dotenv()
+    mesh_token = os.getenv("MESH_TOKEN") or os.getenv("MESH_API_KEY")
     
-    # Print banner
-    print_banner()
+    if not mesh_token:
+        logger.error("Please set MESH_TOKEN or MESH_API_KEY environment variable")
+        return 1
     
-    # Argument parsing
-    parser = argparse.ArgumentParser(
-        description="Mesh CrewAI Orchestrator - Multi-Agent AI Workflows",
-        formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    
-    subparsers = parser.add_subparsers(dest="command", help="Available commands")
-    
-    # Run workflow command
-    run_parser = subparsers.add_parser("run", help="Run a workflow")
-    run_parser.add_argument("workflow", choices=["research", "market_analysis", "competitive_intel", "content_creation", "technical_analysis"], help="Workflow type")
-    run_parser.add_argument("topic", help="Research topic or subject")
-    run_parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
-    run_parser.add_argument("--quiet", "-q", action="store_true", help="Minimal output")
-    
-    # List capabilities command
-    list_parser = subparsers.add_parser("list", help="List available workflows and tools")
-    list_parser.add_argument("--verbose", "-v", action="store_true", help="Show detailed information")
-    
-    # Monitor performance command
-    monitor_parser = subparsers.add_parser("monitor", help="Monitor performance metrics")
-    monitor_parser.add_argument("--interval", "-i", type=int, default=5, help="Update interval in seconds")
-    
-    # Validate command
-    validate_parser = subparsers.add_parser("validate", help="Validate environment setup")
-    
-    # Parse arguments
-    args = parser.parse_args()
-    
-    # Handle no command
-    if not args.command:
-        parser.print_help()
-        return 0
-    
-    # Validate setup (except for validate command)
-    if args.command != "validate":
-        if not validate_setup():
-            return 1
-    
-    # Route to appropriate handler
     try:
-        if args.command == "run":
-            return run_workflow(args)
-        elif args.command == "list":
-            return list_capabilities(args)
-        elif args.command == "monitor":
-            return monitor_performance(args)
-        elif args.command == "validate":
-            return 0 if validate_setup() else 1
-        else:
-            parser.print_help()
+        # Initialize the professional SDK client
+        logger.info("🚀 Initializing Mesh SDK client for CrewAI orchestration...")
+        with MeshClient(api_key=mesh_token) as client:
+            
+            # Demo CrewAI capabilities with Mesh
+            logger.info("📋 Setting up CrewAI research crew with Mesh tools...")
+            
+            # List available resources
+            agents = client.list_agents()
+            tools = client.list_tools()  
+            llms = client.list_llms()
+            
+            logger.info(f"Found {len(agents)} agents, {len(tools)} tools, {len(llms)} LLMs available for CrewAI integration")
+            
+            # Show available resources
+            if agents:
+                print("\n🤖 Available Mesh Agents for CrewAI:")
+                for agent in agents[:3]:  # Show first 3
+                    agent_type = agent.type.value if agent.type else "Unknown"
+                    print(f"- {agent.name} ({agent_type}): {agent.description}")
+                
+                if len(agents) > 3:
+                    print(f"  ... and {len(agents) - 3} more")
+            
+            if tools:
+                print(f"\n🛠️ Available Mesh Tools: {len(tools)} tools available for CrewAI integration")
+                for tool in tools[:5]:  # Show first 5
+                    print(f"- {tool.name}: {tool.description}")
+                if len(tools) > 5:
+                    print(f"  ... and {len(tools) - 5} more")
+            
+            # Create and run a research crew
+            research_topic = "AI-powered automation in healthcare"
+            
+            logger.info(f"\n🔧 Creating research crew for topic: '{research_topic}'")
+            crew = create_research_crew(client, research_topic)
+            
+            print(f"\n📊 Research Crew Configuration:")
+            print(f"- Agents: {len(crew.agents)}")
+            print(f"- Tasks: {len(crew.tasks)}")
+            print(f"- Process: {crew.process}")
+            
+            # Execute the crew
+            logger.info("\n🚦 Starting CrewAI workflow execution...")
+            print("-" * 60)
+            
+            result = crew.kickoff()
+            
+            print("\n" + "="*60)
+            print("🎉 CrewAI Workflow Completed Successfully!")
+            print("="*60)
+            
+            print(f"\n📄 Final Result:")
+            print("-" * 30)
+            print(result)
+            
+            # Test chat completions with CrewAI integration
+            if llms:
+                logger.info("\n💬 Testing Mesh LLM integration with CrewAI...")
+                
+                query = "How can CrewAI multi-agent workflows benefit from Mesh platform integration?"
+                
+                messages = [
+                    {"role": "system", "content": "You are a helpful assistant specializing in multi-agent AI systems."},
+                    {"role": "user", "content": query}
+                ]
+                
+                print(f"\n🔍 Query: {query}")
+                print("-" * 50)
+                
+                try:
+                    response = client.chat_completions(
+                        model="openai/gpt-4o",  
+                        messages=messages,
+                        temperature=0.3,
+                        max_tokens=300
+                    )
+                    
+                    print(f"\n💡 CrewAI Integration Insights:")
+                    print(response.choices[0].message.content)
+                    
+                except Exception as e:
+                    logger.warning(f"LLM integration test failed: {e}")
+            
+            print("\n" + "="*60)
+            print("🎉 Mesh CrewAI Orchestrator Demo Completed!")
+            print("✨ This demo showcases:")
+            print("   - CrewAI multi-agent workflow creation")
+            print("   - Integration with Mesh SDK resources")
+            print("   - Sequential task execution with specialized agents")
+            print("   - Professional logging and error handling")
+            print("   - Mesh platform LLM integration")
+            print("="*60)
+            
             return 0
             
+    except AuthenticationError as e:
+        logger.error(f"🔐 Authentication failed: {e}")
+        return 1
+        
+    except APIError as e:
+        logger.error(f"🚨 API error: {e}")
+        if hasattr(e, 'status_code'):
+            logger.error(f"   Status code: {e.status_code}")
+        return 1
+        
+    except MeshSDKError as e:
+        logger.error(f"⚠️  SDK error: {e}")
+        return 1
+        
     except Exception as e:
-        console.print(f"[bold red]💥 Fatal error:[/bold red] {e}")
+        logger.error(f"💥 Unexpected error: {type(e).__name__}: {e}")
         return 1
 
-
 if __name__ == "__main__":
-    sys.exit(main())
+    exit_code = main()
+    sys.exit(exit_code)

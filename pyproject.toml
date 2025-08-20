@@ -1,92 +1,21 @@
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
-
-[tool.poetry]
+[project]
 name = "mesh-crewai-orchestrator"
-version = "1.0.0"
-description = "Advanced multi-agent workflows using CrewAI with AI Mesh SDK"
-authors = ["Mesh AI Team <support@meshcore.ai>"]
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Anteneh Negash", email = "antenehnegash@gmail.com"}
+]
 readme = "README.md"
-packages = [{include = "src"}]
+requires-python = ">=3.10,<=3.13"  
+dependencies = [
+      "openai>=1.0",
+      "crewai>=0.28.0",
+      "crewai-tools>=0.1.0",
+      "requests>=2.0",
+      "python-dotenv>=1.0",
+      "ai-mesh-sdk"
+  ]
 
-[tool.poetry.dependencies]
-python = "^3.8"
-ai-mesh-sdk = {path = "../mesh_sdk", extras = ["crewai"]}
-crewai = "^0.28.0"
-langchain = "^0.1.0"
-langchain-openai = "^0.1.0"
-langchain-anthropic = "^0.1.0"
-python-dotenv = "^1.0.0"
-pydantic = "^2.0.0"
-rich = "^13.0.0"
-click = "^8.0.0"
-pyyaml = "^6.0.0"
-jinja2 = "^3.0.0"
-pandas = "^2.0.0"
-plotly = "^5.0.0"
-fastapi = {version = "^0.104.0", optional = true}
-uvicorn = {version = "^0.24.0", optional = true}
-
-[tool.poetry.extras]
-api = ["fastapi", "uvicorn"]
-full = ["fastapi", "uvicorn"]
-
-[tool.poetry.group.dev.dependencies]
-pytest = "^7.0.0"
-pytest-asyncio = "^0.23.0"
-pytest-cov = "^4.0.0"
-black = "^23.0.0"
-isort = "^5.0.0"
-flake8 = "^6.0.0"
-mypy = "^1.0.0"
-pre-commit = "^3.0.0"
-
-[tool.poetry.scripts]
-mesh-crew = "src.orchestrator.cli:main"
-mesh-crew-interactive = "interactive:main"
-
-[tool.black]
-line-length = 88
-target-version = ['py38']
-include = '\.pyi?$'
-extend-exclude = '''
-/(
-  # directories
-  \.eggs
-  | \.git
-  | \.hg
-  | \.mypy_cache
-  | \.tox
-  | \.venv
-  | build
-  | dist
-)/
-'''
-
-[tool.isort]
-profile = "black"
-multi_line_output = 3
-line_length = 88
-skip_gitignore = true
-
-[tool.mypy]
-python_version = "3.8"
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = true
-exclude = [
-    "^build/",
-    "^dist/",
-]
-
-[tool.pytest.ini_options]
-minversion = "7.0"
-addopts = "-ra -q --strict-markers"
-testpaths = ["tests"]
-pythonpath = ["."]
-markers = [
-    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
-    "integration: marks tests as integration tests",
-    "unit: marks tests as unit tests",
-]
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
