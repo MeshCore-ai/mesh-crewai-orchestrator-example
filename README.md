@@ -8,18 +8,21 @@ This project demonstrates how to use the AI Mesh SDK with CrewAI to create multi
 # Install poetry if you don't have it
 pip install poetry
 
-# Clone this repo or create the structure
-cd mesh_crewai_orchestrator_example
+# Clone this repo or navigate to the project directory
+cd mesh-crewai-orchestrator-example
 poetry install
 ```
 
 ## 🧠 Environment Variables
 
-Copy the example environment file and update with your tokens:
+Configure your environment variables:
 
 ```bash
-cp .env.example .env
-# Edit .env with your actual MESH_TOKEN
+# Edit the .env file and replace the placeholder with your actual Mesh API key
+MESH_API_KEY=your_actual_mesh_api_key_here
+
+# Note: The current .env file has a placeholder GitHub URL that needs to be replaced
+# with a real API key from the Mesh platform
 ```
 
 ## 🚀 Run the CrewAI Orchestrator

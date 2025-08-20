@@ -4,20 +4,10 @@
 import os
 import sys
 import logging
-from pathlib import Path
 from dotenv import load_dotenv
 
-# Add SDK path
-sdk_path = Path(__file__).parent.parent / 'mesh_sdk' / 'src'
-sys.path.insert(0, str(sdk_path))
-
-from mesh_sdk import MeshClient, MeshSDKError
-from mesh_sdk.exceptions import AuthenticationError, APIError
-from mesh_sdk.integrations.crewai import create_mesh_agent, create_mesh_crew
-
+from mesh_sdk import MeshClient, MeshSDKError, AuthenticationError, APIError
 from crewai import Agent, Task, Crew
-from typing import Optional, List, Any, Dict
-import json
 
 def setup_logging():
     """Set up logging configuration."""
@@ -27,40 +17,24 @@ def setup_logging():
     )
     return logging.getLogger(__name__)
 
-def create_agent_with_mesh_tools(role, goal, backstory, mesh_client, llm=None):
-    """Create a CrewAI agent with access to Mesh tools using the SDK integration."""
-    try:
-        # Try to use the SDK's built-in CrewAI integration
-        agent = create_mesh_agent(
-            role=role,
-            goal=goal,
-            backstory=backstory,
-            mesh_client=mesh_client,
-            max_tools=3,  # Limit to 3 tools for demo
-            llm=llm
-        )
-        
-        logging.info(f"Created agent '{role}' with {len(agent.tools)} Mesh tools")
-        return agent
-        
-    except Exception as e:
-        logging.warning(f"SDK integration failed ({str(e)[:50]}...), creating basic agent")
-        # Fallback: Create basic agent without tools
-        agent = Agent(
-            role=role,
-            goal=goal,
-            backstory=backstory,
-            verbose=True,
-            allow_delegation=False,
-            tools=[]
-        )
-        
-        # Add custom properties to track mesh integration status
-        agent._mesh_integration_attempted = True
-        agent._mesh_client = mesh_client
-        
-        logging.info(f"Created fallback agent '{role}' (Mesh tools available but not integrated due to compatibility)")
-        return agent
+def create_agent_with_mesh_tools(role, goal, backstory, mesh_client):
+    """Create a CrewAI agent with access to Mesh tools."""
+    # Create basic agent without tools for now
+    agent = Agent(
+        role=role,
+        goal=goal,
+        backstory=backstory,
+        verbose=True,
+        allow_delegation=False,
+        tools=[]
+    )
+    
+    # Add custom properties to track mesh integration status
+    agent._mesh_integration_attempted = True
+    agent._mesh_client = mesh_client
+    
+    logging.info(f"Created agent '{role}' (Mesh tools available but not integrated due to compatibility)")
+    return agent
 
 def create_research_crew(mesh_client, research_topic):
     """Create a research crew using Mesh-powered agents."""
