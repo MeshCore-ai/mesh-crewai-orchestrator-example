@@ -58,3 +58,11 @@ Each agent is connected to relevant Mesh tools and executes tasks sequentially t
 3. **Synthesis Phase**: Agent creates professional executive summary with recommendations
 
 The result is a comprehensive research output that demonstrates multi-agent collaboration through the Mesh platform.
+
+## Join Our Community
+
+Connect with other developers building on MeshCore:
+
+- 💬 **Discord**: [Join our Discord server](https://discord.gg/8GksNwCAC3) for discussions, support, and updates
+- 🐦 **Twitter**: Follow [@meshcore_ai](https://twitter.com/meshcore_ai) for the latest news
+- 🌐 **Website**: [meshcore.ai](https://meshcore.ai)
